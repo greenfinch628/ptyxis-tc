@@ -26,6 +26,7 @@
 #include "ptyxis-settings.h"
 #include "ptyxis-util.h"
 #include "ptyxis-window.h"
+#include "ptyxis-tab-color-defaults.h"
 
 GVariant *
 ptyxis_session_save (PtyxisApplication *app)
@@ -123,6 +124,12 @@ ptyxis_session_save (PtyxisApplication *app)
                     container_id = ptyxis_ipc_container_get_id (container);
 
                   g_variant_builder_open (&builder, G_VARIANT_TYPE ("a{sv}"));
+                  for (guint color_index = 0; color_index < G_N_ELEMENTS (ptyxis_tab_appearance_keys); color_index++)
+                    {
+                      const char *value = g_object_get_data (G_OBJECT (tab), ptyxis_tab_appearance_keys[color_index]);
+                      if (value)
+                        g_variant_builder_add (&builder, "{sv}", ptyxis_tab_appearance_keys[color_index], g_variant_new_string (value));
+                    }
                   tab_color = g_object_get_data (G_OBJECT (tab), "tab-color-override");
                   if (tab_color != NULL)
                     g_variant_builder_add (&builder, "{sv}", "tab-color-override", g_variant_new_string (tab_color));
@@ -264,6 +271,14 @@ ptyxis_session_restore (PtyxisApplication *app,
             the_window = ptyxis_window_new_empty ();
 
           the_tab = ptyxis_tab_new (the_profile);
+          ptyxis_tab_snapshot_colors (G_OBJECT (the_tab), TRUE);
+          for (guint color_index = 0; color_index < G_N_ELEMENTS (ptyxis_tab_appearance_keys); color_index++)
+            {
+              const char *value = NULL;
+              if (g_variant_lookup (tab, ptyxis_tab_appearance_keys[color_index], "&s", &value) &&
+                  gdk_rgba_parse (&restored_color, value))
+                g_object_set_data_full (G_OBJECT (the_tab), ptyxis_tab_appearance_keys[color_index], g_strdup (value), g_free);
+            }
 
           if (g_variant_lookup (tab, "tab-color-override", "&s", &tab_color) &&
               gdk_rgba_parse (&restored_color, tab_color))

@@ -67,7 +67,7 @@
         <child>
           <object class="AdwPreferencesGroup" id="tab_colors_group">
             <property name="title" translatable="yes">Tab Colors</property>
-            <property name="description" translatable="yes">Default sets active background to #e8e8e8 and inactive background to #c0bfbc. Manual and hostname colors take priority. Text defaults to black.</property>
+            <property name="description" translatable="yes">Restore tab colors to factory or selection from the colors below to pick new default colors. In either case, click "Save as Default" to set the values shown as the default colors.</property>
           </object>
         </child>
         <child>
@@ -688,7 +688,7 @@
                 </style>
                 <property name="action-name">app.make-default</property>
                 <property name="halign">center</property>
-                <property name="label" translatable="yes">Set as Default Terminal</property>
+                <property name="label" translatable="yes">Save as Default Terminal</property>
               </object>
             </child>
           </object>

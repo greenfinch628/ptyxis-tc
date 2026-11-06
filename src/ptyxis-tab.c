@@ -20,6 +20,7 @@
  */
 
 #include "config.h"
+#include "ptyxis-tab-color-defaults.h"
 
 #include <glib/gi18n.h>
 
@@ -1501,6 +1502,8 @@ static void
 ptyxis_tab_init (PtyxisTab *self)
 {
   GtkEventController *controller;
+
+  ptyxis_tab_snapshot_colors (G_OBJECT (self), FALSE);
 
   self->state = PTYXIS_TAB_STATE_INITIAL;
   self->zoom = PTYXIS_ZOOM_LEVEL_DEFAULT;

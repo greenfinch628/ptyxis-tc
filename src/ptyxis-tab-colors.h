@@ -112,12 +112,12 @@ color_tab_backgrounds (PtyxisTab *tab, GKeyFile *config, char **active, char **i
   GdkRGBA rgba;
 
   *active = value && gdk_rgba_parse (&rgba, value)
-    ? gdk_rgba_to_string (&rgba) : color_tab_setting (config, "Appearance", "active-background");
+    ? gdk_rgba_to_string (&rgba) : g_strdup (g_object_get_data (G_OBJECT (tab), "active-background"));
   if (!*active)
     *active = g_strdup (PTYXIS_TAB_ACTIVE_DEFAULT);
   *inactive = color_tab_inactive_value (tab, config);
   if (!*inactive)
-    *inactive = color_tab_setting (config, "Appearance", "inactive-background");
+    *inactive = g_strdup (g_object_get_data (G_OBJECT (tab), "inactive-background"));
   if (!*inactive)
     *inactive = g_strdup (PTYXIS_TAB_INACTIVE_DEFAULT);
 }
@@ -127,8 +127,8 @@ color_tab_css (PtyxisTab *tab, GKeyFile *config)
 {
   g_autofree char *active = NULL;
   g_autofree char *inactive = NULL;
-  g_autofree char *active_fg = color_tab_setting (config, "Appearance", "active-foreground");
-  g_autofree char *inactive_fg = color_tab_setting (config, "Appearance", "inactive-foreground");
+  g_autofree char *active_fg = g_strdup (g_object_get_data (G_OBJECT (tab), "active-foreground"));
+  g_autofree char *inactive_fg = g_strdup (g_object_get_data (G_OBJECT (tab), "inactive-foreground"));
   const char *active_text = active_fg ? active_fg : PTYXIS_TAB_TEXT_DEFAULT;
   const char *inactive_text = inactive_fg ? inactive_fg : PTYXIS_TAB_TEXT_DEFAULT;
 

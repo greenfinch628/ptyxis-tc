@@ -19,6 +19,7 @@
  */
 
 #include "config.h"
+#include "ptyxis-tab-color-defaults.h"
 
 #include <glib/gi18n.h>
 
@@ -2384,6 +2385,7 @@ ptyxis_application_reset_preferences (PtyxisApplication *self, GError **error)
             PtyxisTab *tab = PTYXIS_TAB (adw_tab_page_get_child (page));
             g_object_set_data (G_OBJECT (tab), "tab-color-override", NULL);
             g_object_set_data (G_OBJECT (tab), "tab-color-inactive-override", NULL);
+            ptyxis_tab_snapshot_colors (G_OBJECT (tab), FALSE);
             ptyxis_tab_apply_profile (tab, fresh_profile);
           }
       }

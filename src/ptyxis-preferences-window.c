@@ -1307,24 +1307,41 @@ reset_all_action (GtkWidget *widget, const char *name, GVariant *parameter)
   adw_dialog_present (dialog, widget);
 }
 
-static const char *
-tab_appearance_default_label (const char *key)
+/* Selections are drafts until the entire four-color scheme is saved. */
+static void
+tab_appearance_changed (GtkColorDialogButton *button, GParamSpec *pspec, gpointer data)
 {
-  if (g_str_equal (key, "active-background"))
-    return _("Default (#e8e8e8)");
-  if (g_str_equal (key, "inactive-background"))
-    return _("Default (#c0bfbc)");
-  return _("Default (Black)");
+  AdwActionRow *row = g_object_get_data (G_OBJECT (button), "appearance-row");
+  g_autofree char *value = gdk_rgba_to_string (gtk_color_dialog_button_get_rgba (button));
+  adw_action_row_set_subtitle (row, value);
 }
 
-/* Keep appearance defaults alongside existing Hosts/Aliases. Load on every
- * write so a preference change preserves mappings and external edits. */
-static gboolean
-save_tab_appearance (GtkWidget *control, const char *value)
+static void
+tab_appearance_reset (GtkButton *button, gpointer data)
 {
-  PtyxisPreferencesWindow *self = PTYXIS_PREFERENCES_WINDOW (gtk_widget_get_ancestor (control, PTYXIS_TYPE_PREFERENCES_WINDOW));
-  const char *key = g_object_get_data (G_OBJECT (control), "appearance-key");
-  AdwActionRow *row = g_object_get_data (G_OBJECT (control), "appearance-row");
+  GtkColorDialogButton *picker = g_object_get_data (G_OBJECT (button), "appearance-picker");
+  const char *fallback = g_object_get_data (G_OBJECT (picker), "appearance-factory");
+  GdkRGBA rgba;
+  gdk_rgba_parse (&rgba, fallback);
+  gtk_color_dialog_button_set_rgba (picker, &rgba);
+}
+
+static void
+tab_appearance_defaults (GtkButton *button, gpointer data)
+{
+  for (guint i = 0; i < G_N_ELEMENTS (ptyxis_tab_appearance_keys); i++)
+    {
+      GtkColorDialogButton *picker = g_object_get_data (G_OBJECT (button), ptyxis_tab_appearance_keys[i]);
+      GdkRGBA rgba;
+      gdk_rgba_parse (&rgba, g_object_get_data (G_OBJECT (picker), "appearance-factory"));
+      gtk_color_dialog_button_set_rgba (picker, &rgba);
+    }
+}
+
+static void
+tab_appearance_save (GtkButton *button, gpointer data)
+{
+  PtyxisPreferencesWindow *self = data;
   g_autoptr(GKeyFile) config = g_key_file_new ();
   g_autoptr(GError) error = NULL;
   g_autofree char *directory = g_build_filename (g_get_user_config_dir (), APP_ID, NULL);
@@ -1332,22 +1349,19 @@ save_tab_appearance (GtkWidget *control, const char *value)
   g_autofree char *contents = NULL;
   gsize length;
 
+  /* Preserve host mappings and unrelated settings. */
   if (!g_key_file_load_from_file (config, path, G_KEY_FILE_KEEP_COMMENTS, &error))
     {
       if (!g_error_matches (error, G_FILE_ERROR, G_FILE_ERROR_NOENT))
         goto failed;
       g_clear_error (&error);
     }
-  if (!key)
+  for (guint i = 0; i < G_N_ELEMENTS (ptyxis_tab_appearance_keys); i++)
     {
-      /* Apply the background pair atomically, preserving text and mappings. */
-      g_key_file_set_string (config, "Appearance", "active-background", PTYXIS_TAB_ACTIVE_DEFAULT);
-      g_key_file_set_string (config, "Appearance", "inactive-background", PTYXIS_TAB_INACTIVE_DEFAULT);
+      GtkColorDialogButton *picker = g_object_get_data (G_OBJECT (button), ptyxis_tab_appearance_keys[i]);
+      g_autofree char *value = gdk_rgba_to_string (gtk_color_dialog_button_get_rgba (picker));
+      g_key_file_set_string (config, "Appearance", ptyxis_tab_appearance_keys[i], value);
     }
-  else if (value)
-    g_key_file_set_string (config, "Appearance", key, value);
-  else
-    g_key_file_remove_key (config, "Appearance", key, NULL);
   contents = g_key_file_to_data (config, &length, &error);
   if (!contents)
     goto failed;
@@ -1360,89 +1374,53 @@ save_tab_appearance (GtkWidget *control, const char *value)
                                 G_FILE_SET_CONTENTS_CONSISTENT | G_FILE_SET_CONTENTS_DURABLE,
                                 0600, &error))
     goto failed;
-  if (row)
-    adw_action_row_set_subtitle (row, value ? value : tab_appearance_default_label (key));
-  return TRUE;
-
+  adw_preferences_window_add_toast (ADW_PREFERENCES_WINDOW (self), adw_toast_new (_("Default tab colors saved")));
+  return;
 failed:
   adw_preferences_window_add_toast (ADW_PREFERENCES_WINDOW (self), adw_toast_new (error->message));
-  return FALSE;
-}
-
-static void
-tab_appearance_changed (GtkColorDialogButton *button, GParamSpec *pspec, gpointer data)
-{
-  g_autofree char *value = gdk_rgba_to_string (gtk_color_dialog_button_get_rgba (button));
-  const GdkRGBA *previous = g_object_get_data (G_OBJECT (button), "appearance-previous");
-  if (save_tab_appearance (GTK_WIDGET (button), value))
-    g_object_set_data_full (G_OBJECT (button), "appearance-previous",
-                            gdk_rgba_copy (gtk_color_dialog_button_get_rgba (button)), (GDestroyNotify) gdk_rgba_free);
-  else if (previous)
-    {
-      g_signal_handlers_block_by_func (button, tab_appearance_changed, NULL);
-      gtk_color_dialog_button_set_rgba (button, previous);
-      g_signal_handlers_unblock_by_func (button, tab_appearance_changed, NULL);
-    }
-}
-
-static void
-tab_appearance_reset (GtkButton *button, gpointer data)
-{
-  const char *key = g_object_get_data (G_OBJECT (button), "appearance-key");
-  GtkColorDialogButton *picker = g_object_get_data (G_OBJECT (button), "appearance-picker");
-  if (save_tab_appearance (GTK_WIDGET (button), NULL))
-    {
-      GdkRGBA rgba;
-      const char *fallback = g_str_equal (key, "active-background") ? PTYXIS_TAB_ACTIVE_DEFAULT
-                           : g_str_equal (key, "inactive-background") ? PTYXIS_TAB_INACTIVE_DEFAULT
-                           : PTYXIS_TAB_TEXT_DEFAULT;
-      gdk_rgba_parse (&rgba, fallback);
-      /* Update the preview without writing an explicit override back to disk. */
-      g_signal_handlers_block_by_func (picker, tab_appearance_changed, NULL);
-      gtk_color_dialog_button_set_rgba (picker, &rgba);
-      g_signal_handlers_unblock_by_func (picker, tab_appearance_changed, NULL);
-      g_object_set_data_full (G_OBJECT (picker), "appearance-previous", gdk_rgba_copy (&rgba), (GDestroyNotify) gdk_rgba_free);
-    }
-}
-
-static void
-tab_appearance_defaults (GtkButton *button, gpointer data)
-{
-  if (save_tab_appearance (GTK_WIDGET (button), NULL))
-    {
-      const char *names[] = { "active-picker", "inactive-picker" };
-      const char *values[] = { PTYXIS_TAB_ACTIVE_DEFAULT, PTYXIS_TAB_INACTIVE_DEFAULT };
-      for (guint i = 0; i < G_N_ELEMENTS (names); i++)
-        {
-          GtkColorDialogButton *picker = g_object_get_data (G_OBJECT (button), names[i]);
-          AdwActionRow *row = g_object_get_data (G_OBJECT (picker), "appearance-row");
-          GdkRGBA rgba;
-          gdk_rgba_parse (&rgba, values[i]);
-          g_signal_handlers_block_by_func (picker, tab_appearance_changed, NULL);
-          gtk_color_dialog_button_set_rgba (picker, &rgba);
-          g_signal_handlers_unblock_by_func (picker, tab_appearance_changed, NULL);
-          g_object_set_data_full (G_OBJECT (picker), "appearance-previous", gdk_rgba_copy (&rgba), (GDestroyNotify) gdk_rgba_free);
-          adw_action_row_set_subtitle (row, values[i]);
-        }
-    }
 }
 
 static void
 tab_appearance_setup (PtyxisPreferencesWindow *self)
 {
   const char *keys[] = { "active-background", "inactive-background", "active-foreground", "inactive-foreground" };
-  const char *titles[] = { N_("Active Background"), N_("Inactive Background"), N_("Active Text"), N_("Inactive Text") };
+  const char *titles[] = { N_("Active Tab Background"), N_("Inactive Tab Background"), N_("Active Tab Foreground"), N_("Inactive Tab Foreground") };
   const char *defaults[] = { PTYXIS_TAB_ACTIVE_DEFAULT, PTYXIS_TAB_INACTIVE_DEFAULT, PTYXIS_TAB_TEXT_DEFAULT, PTYXIS_TAB_TEXT_DEFAULT };
-  GtkWidget *restore = gtk_button_new_with_label (_("Default"));
+  GtkWidget *restore = gtk_button_new_with_label (_("Restore Factory Defaults"));
+  GtkWidget *save = gtk_button_new_with_label (_("Save as Default"));
+  GtkWidget *actions = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  int button_height;
+  int character_width, character_height;
+  g_autoptr(PangoLayout) character = gtk_widget_create_pango_layout (actions, "0");
   g_autoptr(GKeyFile) config = g_key_file_new ();
   g_autofree char *path = g_build_filename (g_get_user_config_dir (), APP_ID, "tab-colors.ini", NULL);
 
   g_key_file_load_from_file (config, path, G_KEY_FILE_NONE, NULL);
-  gtk_widget_set_tooltip_text (restore, _("Set active background to #e8e8e8 and inactive background to #c0bfbc"));
-  gtk_widget_set_valign (restore, GTK_ALIGN_CENTER);
-  g_object_set_data (G_OBJECT (restore), "appearance-defaults", GINT_TO_POINTER (1));
+  gtk_box_append (GTK_BOX (actions), restore);
+  gtk_box_append (GTK_BOX (actions), save);
+  gtk_widget_measure (restore, GTK_ORIENTATION_VERTICAL, -1,
+                      NULL, &button_height, NULL, NULL);
+  gtk_box_set_spacing (GTK_BOX (actions), MAX (1, button_height / 2));
+  gtk_widget_set_valign (actions, GTK_ALIGN_CENTER);
   g_signal_connect (restore, "clicked", G_CALLBACK (tab_appearance_defaults), NULL);
-  adw_preferences_group_set_header_suffix (self->tab_colors_group, restore);
+  g_signal_connect (save, "clicked", G_CALLBACK (tab_appearance_save), self);
+  adw_preferences_group_set_header_suffix (self->tab_colors_group, actions);
+  pango_layout_get_pixel_size (character, &character_width, &character_height);
+  gtk_widget_set_margin_start (actions, character_width);
+  /* With centered alignment, a top margin of two lines moves the group
+   * down by one character height relative to the adjacent text. */
+  gtk_widget_set_margin_top (actions, 2 * character_height);
+  {
+    GtkWidget *header = gtk_widget_get_parent (actions);
+    GtkWidget *labels = gtk_widget_get_first_child (header);
+    const char *description = adw_preferences_group_get_description (self->tab_colors_group);
+
+    for (GtkWidget *child = gtk_widget_get_first_child (labels); child;
+         child = gtk_widget_get_next_sibling (child))
+      if (GTK_IS_LABEL (child) &&
+          g_strcmp0 (gtk_label_get_label (GTK_LABEL (child)), description) == 0)
+        gtk_label_set_justify (GTK_LABEL (child), GTK_JUSTIFY_FILL);
+  }
   for (guint i = 0; i < G_N_ELEMENTS (keys); i++)
     {
       AdwActionRow *row = ADW_ACTION_ROW (adw_action_row_new ());
@@ -1452,6 +1430,7 @@ tab_appearance_setup (PtyxisPreferencesWindow *self)
       GtkWidget *reset = gtk_button_new_from_icon_name ("edit-undo-symbolic");
       g_autofree char *value = g_key_file_get_string (config, "Appearance", keys[i], NULL);
       GdkRGBA rgba;
+      g_autofree char *label = NULL;
       gboolean valid = value && gdk_rgba_parse (&rgba, value);
 
       gtk_color_dialog_set_with_alpha (dialog, FALSE);
@@ -1459,9 +1438,9 @@ tab_appearance_setup (PtyxisPreferencesWindow *self)
       if (!valid)
         gdk_rgba_parse (&rgba, defaults[i]);
       gtk_color_dialog_button_set_rgba (GTK_COLOR_DIALOG_BUTTON (button), &rgba);
-      g_object_set_data_full (G_OBJECT (button), "appearance-previous", gdk_rgba_copy (&rgba), (GDestroyNotify) gdk_rgba_free);
       adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), _(titles[i]));
-      adw_action_row_set_subtitle (row, valid ? value : tab_appearance_default_label (keys[i]));
+      label = gdk_rgba_to_string (&rgba);
+      adw_action_row_set_subtitle (row, label);
       gtk_widget_set_valign (button, GTK_ALIGN_CENTER);
       gtk_widget_set_valign (reset, GTK_ALIGN_CENTER);
       gtk_widget_set_tooltip_text (reset, i >= 2 ? _("Reset to Black") : _("Reset to Default"));
@@ -1471,8 +1450,9 @@ tab_appearance_setup (PtyxisPreferencesWindow *self)
       adw_action_row_set_activatable_widget (row, button);
       g_object_set_data (G_OBJECT (button), "appearance-key", (gpointer) keys[i]);
       g_object_set_data (G_OBJECT (reset), "appearance-key", (gpointer) keys[i]);
-      if (i < 2)
-        g_object_set_data (G_OBJECT (restore), i == 0 ? "active-picker" : "inactive-picker", button);
+      g_object_set_data (G_OBJECT (restore), keys[i], button);
+      g_object_set_data (G_OBJECT (save), keys[i], button);
+      g_object_set_data (G_OBJECT (button), "appearance-factory", (gpointer) defaults[i]);
       g_object_set_data (G_OBJECT (button), "appearance-row", row);
       g_object_set_data (G_OBJECT (reset), "appearance-row", row);
       g_object_set_data (G_OBJECT (reset), "appearance-picker", button);

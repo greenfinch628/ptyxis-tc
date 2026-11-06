@@ -1,3 +1,15 @@
+# ptyxis-tc - 50.2-11
+
+- 2026-11-06T14:59:09Z — Changed: Finalize the manually approved tab-color implementation as version 50.2-11 for compatibility with the local packaging script.
+
+- 2026-11-06T14:55:15Z — Changed: Rename the tab-color save button and matching instructions to “Save as Default”.
+
+- 2026-11-06T14:53:24Z — Changed: Clarify the tab-color instructions, justify the paragraph, and add character-sized spacing beside and above the buttons.
+
+- 2026-11-06T14:27:48Z — Changed: Center the tab-color buttons beside the descriptive text and separate them by half a button height.
+
+- 2026-11-06T14:15:25Z — Changed: Stage global tab color defaults until explicitly saved; add factory restoration and independent undo with RGB labels, and persist separate default color copies for each tab.
+
 # ptyxis-tc - 50.2-10
 
 - 2026-10-31T22:52:40Z — Fixed: Show the full Ptyxis-TC version 50.2-10 in About and diagnostic information.
