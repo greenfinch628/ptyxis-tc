@@ -11,3 +11,6 @@
 /subprojects/libsass.wrap
 /subprojects/packagecache/*
 !/subprojects/packagecache/libadwaita-1.9.4.tar.xz
+
+# Local scratch notes, at any directory depth.
+tmp.txt

@@ -602,6 +602,7 @@ ptyxis_client_spawn_async (PtyxisClient        *self,
                            const char          *default_shell,
                            const char          *last_working_directory_uri,
                            VtePty              *pty,
+                           const char           *tab_uuid,
                            const char * const  *alt_argv,
                            GCancellable        *cancellable,
                            GAsyncReadyCallback  callback,
@@ -664,6 +665,7 @@ ptyxis_client_spawn_async (PtyxisClient        *self,
   if (ptyxis_profile_get_use_proxy (profile))
     env = ptyxis_client_discover_proxy_environment (self, NULL, NULL);
 
+  env = g_environ_setenv (env, "PTYXIS_TAB_UUID", tab_uuid, TRUE);
   env = g_environ_setenv (env, "PTYXIS_PROFILE", ptyxis_profile_get_uuid (profile), TRUE);
   env = g_environ_setenv (env, "PTYXIS_VERSION", PACKAGE_VERSION, TRUE);
   env = g_environ_setenv (env, "COLORTERM", "truecolor", TRUE);

@@ -69,6 +69,7 @@ void                ptyxis_application_spawn_async                (PtyxisApplica
                                                                    PtyxisProfile        *profile,
                                                                    const char           *last_working_directory_uri,
                                                                    VtePty               *pty,
+                                                                   const char           *tab_uuid,
                                                                    const char * const   *argv,
                                                                    GCancellable         *cancellable,
                                                                    GAsyncReadyCallback   callback,

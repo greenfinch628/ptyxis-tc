@@ -71,6 +71,76 @@ This works when the source or destination has only one tab. The empty source
 window closes after a successful move. Shells, running programs, history,
 profiles and tab colors stay with their tabs.
 
+## Managing tab titles from the command line
+
+Run these commands inside the Ptyxis-TC tab you want to change. They affect
+only the issuing tab, without opening a tab or window, changing focus, or
+restarting the shell. Quote titles containing spaces.
+
+### Set a custom title
+
+These two forms do the same thing:
+
+```bash
+ptyxis-tc -T "Power Monitor"
+ptyxis-tc --title="Power Monitor"
+```
+
+The tab displays **Power Monitor**. Assigning a custom title disables
+**Include Process Title** by default, so shell and running-program titles do
+not get appended. Assigning a first custom title through the title dialog uses
+the same default.
+
+### Include or hide the process title
+
+```bash
+ptyxis-tc --include-process-title
+```
+
+Enable **Include Process Title** for this tab. The normal shell or program
+title appears alongside the custom title and can change as commands run.
+The custom title itself is preserved.
+
+```bash
+ptyxis-tc --no-process-title
+```
+
+Disable **Include Process Title** for this tab while preserving its custom
+title. With a custom title, only that text is displayed. Without a custom
+title, the tab displays the fallback title **Terminal**.
+
+To assign a custom title and explicitly include the process title in one command:
+
+```bash
+ptyxis-tc -T "Power Monitor" --include-process-title
+```
+
+### Restore the normal title
+
+```bash
+ptyxis-tc --reset-title
+```
+
+Remove the custom title and enable process titles again. The tab returns to
+its normal shell-generated title and subsequent program-title updates.
+
+The switches correspond to **Include Process Title** in the tab-title dialog.
+They change this tab's state; they do not change global preferences or other tabs.
+Do not combine `--include-process-title` with `--no-process-title`, or
+`--reset-title` with `--title` or `--no-process-title`.
+
+With `--tab`, `--tab-with-profile`, `--new-window`, or `--execute`, the title
+option applies to the newly created tab instead. For example:
+
+```bash
+ptyxis-tc --tab --title="Power Monitor"
+```
+
+Current-tab commands require the updated application to be installed. After
+upgrading, close and reopen Ptyxis-TC using your existing shortcut before testing.
+If the issuing tab cannot be identified, the command reports an error instead
+of changing another tab.
+
 ## Build on Fedora
 
 Clone the repository:

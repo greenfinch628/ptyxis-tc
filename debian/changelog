@@ -1,3 +1,10 @@
+ptyxis-tc (50.2-12ubuntu26.04.1) resolute; urgency=medium
+
+  * Add issuing-tab title assignment, process-title switches and title reset.
+  * Default custom tab titles to hiding process titles and document usage.
+
+ -- Bob Czys <greenfinch628@users.noreply.github.com>  Fri, 04 Dec 2026 01:44:12 +0000
+
 ptyxis-tc (50.2-6ubuntu26.04.1) resolute; urgency=medium
 
   * Rebuild the release baseline with change-tracking documentation.

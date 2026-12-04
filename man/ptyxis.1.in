@@ -95,8 +95,23 @@ window [\-\-window], or custom command [\-\- COMMAND...].
 
 .TP
 .BR \-\-title=TITLE
-Sets the title for a new terminal page created with either
-\-\-tab or \-\-new-window.
+Set the issuing tab's custom title without creating a tab or window.
+With \-\-tab, \-\-tab-with-profile, \-\-new-window, or \-\-execute,
+set the newly created tab's title instead. Process titles are hidden by default;
+use \-\-include-process-title to include them.
+.TP
+.B \-\-no-process-title
+Hide the issuing tab's process title without changing its custom title.
+.TP
+.B \-\-include-process-title
+Show the issuing tab's process title without changing its custom title.
+.TP
+.B \-\-reset-title
+Clear the issuing tab's custom title and restore normal shell/process titles.
+.PP
+Current-tab operations use PTYXIS_TAB_UUID inherited by the shell and fail if
+the tab cannot be identified. Tabs must be started by the updated application.
+No other tab is modified. Conflicting title options are rejected.
 
 .TP
 .BR \-\-maximize

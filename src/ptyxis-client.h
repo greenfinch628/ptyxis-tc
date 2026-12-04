@@ -58,6 +58,7 @@ void                ptyxis_client_spawn_async                (PtyxisClient      
                                                               const char           *default_shell,
                                                               const char           *last_working_directory_uri,
                                                               VtePty               *pty,
+                                                              const char           *tab_uuid,
                                                               const char * const   *alt_argv,
                                                               GCancellable         *cancellable,
                                                               GAsyncReadyCallback   callback,

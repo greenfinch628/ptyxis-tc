@@ -415,6 +415,9 @@ ptyxis_application_command_line (GApplication            *app,
   gboolean did_restore = FALSE;
   gboolean fullscreen = FALSE;
   gboolean maximize = FALSE;
+  gboolean include_process = FALSE;
+  gboolean no_process = FALSE;
+  gboolean reset_title = FALSE;
   int argc;
 
   g_assert (PTYXIS_IS_APPLICATION (self));
@@ -457,6 +460,66 @@ ptyxis_application_command_line (GApplication            *app,
 
   if (!g_variant_dict_lookup (dict, "title", "s", &title))
     title = NULL;
+
+  g_variant_dict_lookup (dict, "include-process-title", "b", &include_process);
+  g_variant_dict_lookup (dict, "no-process-title", "b", &no_process);
+  g_variant_dict_lookup (dict, "reset-title", "b", &reset_title);
+
+  if ((include_process && no_process) || (reset_title && title != NULL) ||
+      (reset_title && no_process))
+    {
+      g_application_command_line_printerr (cmdline, "Conflicting title options\n");
+      return EXIT_FAILURE;
+    }
+
+  if ((title != NULL || include_process || no_process || reset_title) &&
+      !new_tab && !new_window && new_tab_with_profile == NULL &&
+      !g_variant_dict_contains (dict, "execute"))
+    {
+      const char *uuid = g_application_command_line_getenv (cmdline, "PTYXIS_TAB_UUID");
+      const GList *windows = gtk_application_get_windows (GTK_APPLICATION (self));
+
+      if (g_variant_dict_contains (dict, "execute") ||
+          g_variant_dict_contains (dict, "preferences"))
+        {
+          g_application_command_line_printerr (cmdline, "Current-tab title options cannot be combined with --execute or --preferences\n");
+          return EXIT_FAILURE;
+        }
+
+      for (const GList *iter = windows; uuid != NULL && iter; iter = iter->next)
+        {
+          if (PTYXIS_IS_WINDOW (iter->data))
+            {
+              g_autoptr(GListModel) pages = ptyxis_window_list_pages (iter->data);
+
+              for (guint i = 0; i < g_list_model_get_n_items (pages); i++)
+                {
+                  g_autoptr(AdwTabPage) page = g_list_model_get_item (pages, i);
+                  PtyxisTab *tab = PTYXIS_TAB (adw_tab_page_get_child (page));
+
+                  if (g_strcmp0 (uuid, ptyxis_tab_get_uuid (tab)) != 0)
+                    continue;
+
+                  if (title != NULL || reset_title)
+                    ptyxis_tab_set_title_prefix (tab, reset_title ? NULL : title);
+                  if (reset_title || include_process)
+                    ptyxis_tab_set_ignore_osc_title (tab, FALSE);
+                  else if (title != NULL || no_process)
+                    ptyxis_tab_set_ignore_osc_title (tab, TRUE);
+                  return EXIT_SUCCESS;
+                }
+            }
+        }
+
+      g_application_command_line_printerr (cmdline, "Cannot identify the issuing tab; run this command inside a tab started by the updated Ptyxis-TC\n");
+      return EXIT_FAILURE;
+    }
+
+  if (reset_title)
+    {
+      g_application_command_line_printerr (cmdline, "--reset-title requires an existing tab\n");
+      return EXIT_FAILURE;
+    }
 
   if (new_tab && new_window)
     {
@@ -524,7 +587,7 @@ ptyxis_application_command_line (GApplication            *app,
           tab = ptyxis_window_add_tab_for_command (window, NULL, (const char * const *)argv, cwd_uri);
 
           ptyxis_tab_set_title_prefix (tab, title);
-          ptyxis_tab_set_ignore_osc_title (tab, should_ignore_osc_title (self, title));
+          ptyxis_tab_set_ignore_osc_title (tab, include_process ? FALSE : no_process || should_ignore_osc_title (self, title));
           ptyxis_tab_set_initial_working_directory_uri (tab, cwd_uri);
           ptyxis_window_set_active_tab (window, tab);
           gtk_window_present (GTK_WINDOW (window));
@@ -541,7 +604,7 @@ ptyxis_application_command_line (GApplication            *app,
           tab = ptyxis_window_add_tab_for_command (window, profile, (const char * const *)argv, cwd_uri);
 
           ptyxis_tab_set_title_prefix (tab, title);
-          ptyxis_tab_set_ignore_osc_title (tab, should_ignore_osc_title (self, title));
+          ptyxis_tab_set_ignore_osc_title (tab, include_process ? FALSE : no_process || should_ignore_osc_title (self, title));
           ptyxis_tab_set_initial_working_directory_uri (tab, cwd_uri);
           ptyxis_window_set_active_tab (window, tab);
           gtk_window_present (GTK_WINDOW (window));
@@ -555,7 +618,7 @@ ptyxis_application_command_line (GApplication            *app,
           tab = ptyxis_window_add_tab_for_command (window, NULL, (const char * const *)argv, cwd_uri);
 
           ptyxis_tab_set_title_prefix (tab, title);
-          ptyxis_tab_set_ignore_osc_title (tab, should_ignore_osc_title (self, title));
+          ptyxis_tab_set_ignore_osc_title (tab, include_process ? FALSE : no_process || should_ignore_osc_title (self, title));
           ptyxis_tab_set_initial_working_directory_uri (tab, cwd_uri);
           ptyxis_window_set_active_tab (window, tab);
 
@@ -572,7 +635,7 @@ ptyxis_application_command_line (GApplication            *app,
           tab = ptyxis_window_get_active_tab (window);
 
           ptyxis_tab_set_title_prefix (tab, title);
-          ptyxis_tab_set_ignore_osc_title (tab, should_ignore_osc_title (self, title));
+          ptyxis_tab_set_ignore_osc_title (tab, include_process ? FALSE : no_process || should_ignore_osc_title (self, title));
 
           maybe_maximize_or_fullscreen (self, window);
 
@@ -595,7 +658,7 @@ ptyxis_application_command_line (GApplication            *app,
 
       ptyxis_tab_set_initial_working_directory_uri (tab, cwd_uri);
       ptyxis_tab_set_title_prefix (tab, title);
-      ptyxis_tab_set_ignore_osc_title (tab, should_ignore_osc_title (self, title));
+      ptyxis_tab_set_ignore_osc_title (tab, include_process ? FALSE : no_process || should_ignore_osc_title (self, title));
       ptyxis_window_add_tab (window, tab);
       ptyxis_window_set_active_tab (window, tab);
 
@@ -616,7 +679,7 @@ ptyxis_application_command_line (GApplication            *app,
 
       ptyxis_tab_set_initial_working_directory_uri (tab, cwd_uri);
       ptyxis_tab_set_title_prefix (tab, title);
-      ptyxis_tab_set_ignore_osc_title (tab, should_ignore_osc_title (self, title));
+      ptyxis_tab_set_ignore_osc_title (tab, include_process ? FALSE : no_process || should_ignore_osc_title (self, title));
       ptyxis_window_add_tab (window, tab);
       ptyxis_window_set_active_tab (window, tab);
 
@@ -655,7 +718,7 @@ ptyxis_application_command_line (GApplication            *app,
 
       ptyxis_tab_set_initial_working_directory_uri (tab, cwd_uri);
       ptyxis_tab_set_title_prefix (tab, title);
-      ptyxis_tab_set_ignore_osc_title (tab, should_ignore_osc_title (self, title));
+      ptyxis_tab_set_ignore_osc_title (tab, include_process ? FALSE : no_process || should_ignore_osc_title (self, title));
       ptyxis_window_add_tab (window, tab);
       ptyxis_window_set_active_tab (window, tab);
 
@@ -1166,7 +1229,10 @@ ptyxis_application_init (PtyxisApplication *self)
     /* Standalone (single instance mode) */
     { "standalone", 's', 0, G_OPTION_ARG_NONE, NULL, N_("Start a new instance, ignoring existing instances") },
 
-    { "title", 'T', 0, G_OPTION_ARG_STRING, NULL, N_("Set title for new tab") },
+    { "no-process-title", 0, 0, G_OPTION_ARG_NONE, NULL, N_("Hide the process title in the issuing tab") },
+    { "include-process-title", 0, 0, G_OPTION_ARG_NONE, NULL, N_("Include the process title in the issuing tab") },
+    { "reset-title", 0, 0, G_OPTION_ARG_NONE, NULL, N_("Clear the issuing tab's custom title and restore its process title") },
+    { "title", 'T', 0, G_OPTION_ARG_STRING, NULL, N_("Set title for the issuing tab, or a new tab with creation options") },
     { "maximize", 0, 0, G_OPTION_ARG_NONE, NULL, N_("Maximize a newly created window") },
     { "fullscreen", 0, 0, G_OPTION_ARG_NONE, NULL, N_("Fullscreen a newly created window") },
 
@@ -1782,6 +1848,7 @@ typedef struct _Spawn
   char *last_working_directory_uri;
   VtePty *pty;
   char **argv;
+  char *tab_uuid;
 } Spawn;
 
 static void
@@ -1794,6 +1861,7 @@ spawn_free (gpointer data)
   g_clear_object (&spawn->pty);
   g_clear_pointer (&spawn->last_working_directory_uri, g_free);
   g_clear_pointer (&spawn->argv, g_strfreev);
+  g_free (spawn->tab_uuid);
   g_free (spawn);
 }
 
@@ -1856,6 +1924,7 @@ ptyxis_application_check_shell_cb (GObject      *object,
                              default_shell_path,
                              spawn->last_working_directory_uri,
                              spawn->pty,
+                             spawn->tab_uuid,
                              (const char * const *)spawn->argv,
                              g_task_get_cancellable (task),
                              ptyxis_application_spawn_cb,
@@ -1909,6 +1978,7 @@ ptyxis_application_spawn_async (PtyxisApplication   *self,
                                 PtyxisProfile       *profile,
                                 const char          *last_working_directory_uri,
                                 VtePty              *pty,
+                                const char           *tab_uuid,
                                 const char * const  *argv,
                                 GCancellable        *cancellable,
                                 GAsyncReadyCallback  callback,
@@ -1933,6 +2003,7 @@ ptyxis_application_spawn_async (PtyxisApplication   *self,
   g_set_object (&spawn->pty, pty);
   g_set_str (&spawn->last_working_directory_uri, last_working_directory_uri);
   spawn->argv = g_strdupv ((char **)argv);
+  spawn->tab_uuid = g_strdup (tab_uuid);
   g_task_set_task_data (task, spawn, spawn_free);
 
   ptyxis_client_discover_shell_async (self->client,

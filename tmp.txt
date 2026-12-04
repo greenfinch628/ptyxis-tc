@@ -1,9 +1,0 @@
-README.md:94:meson setup build-tc --prefix=/opt/ptyxis-tab-colors-50.1 \
-README.md:162:`/opt/ptyxis-tab-colors-50.1/share/icons/hicolor/scalable/apps/`.
-README-upstream.md:184:    sudo meson install -C _build
-src/meson.build:84:  dependency('gio-unix-2.0', version: glib_req),
-src/meson.build:85:  dependency('gtk4', version: gtk_req),
-src/meson.build:86:  dependency('libadwaita-1', version: adwaita_req),
-src/meson.build:87:  dependency('json-glib-1.0', version: json_glib_req),
-src/meson.build:88:  dependency('vte-2.91-gtk4', version: vte_req),
-src/meson.build:93:  ptyxis_deps += [dependency('libportal-gtk4')]

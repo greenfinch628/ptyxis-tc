@@ -603,6 +603,7 @@ ptyxis_tab_respawn (PtyxisTab *self)
                                   self->profile,
                                   cwd_uri,
                                   pty,
+                                  self->uuid,
                                   (const char * const *)self->command,
                                   NULL,
                                   ptyxis_tab_spawn_cb,
@@ -1613,6 +1614,12 @@ ptyxis_tab_set_title_prefix (PtyxisTab  *self,
 
   if (ptyxis_str_empty0 (title_prefix))
     title_prefix = NULL;
+
+  /* Choose the custom-title default only when first assigning a prefix.
+   * Subsequent edits preserve an explicit Include Process Title choice.
+   */
+  if (title_prefix != NULL && self->title_prefix == NULL)
+    ptyxis_tab_set_ignore_osc_title (self, TRUE);
 
   if (g_set_str (&self->title_prefix, title_prefix))
     {

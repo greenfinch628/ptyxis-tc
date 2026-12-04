@@ -1,3 +1,11 @@
+# ptyxis-tc - 50.2-12
+
+- 2026-12-04T01:44:12Z — Changed: Prepare release 50.2-12 with matching application and RPM/DEB version metadata.
+
+- 2026-12-04T01:40:22Z — Added: README instructions and examples for custom tab titles, process-title switches and title reset.
+
+- 2026-12-04T01:28:17Z — Added: Per-tab command-line title assignment, process-title toggles and reset without creating tabs or changing focus; custom titles default to hiding the process title.
+
 # ptyxis-tc - 50.2-11
 
 - 2026-11-06T14:59:09Z — Changed: Finalize the manually approved tab-color implementation as version 50.2-11 for compatibility with the local packaging script.

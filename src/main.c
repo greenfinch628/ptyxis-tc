@@ -206,7 +206,7 @@ main (int   argc,
       char *argv[])
 {
   g_autoptr(PtyxisApplication) app = NULL;
-  GApplicationFlags flags = G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_HANDLES_OPEN;
+  GApplicationFlags flags = G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_HANDLES_OPEN | G_APPLICATION_SEND_ENVIRONMENT;
   gboolean standalone = FALSE;
   int ret;
 
